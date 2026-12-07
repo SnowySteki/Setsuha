@@ -94,6 +94,17 @@ If you prefer not to run unsigned binaries, you can review the source code and b
 
 ---
 
+## Future Plans & Feedback
+
+Planned improvements for upcoming updates include:
+- Further performance tuning and bug fixing
+- Bookmarks, highlights, and annotations
+- Possibly more file formats and quality-of-life features later
+
+If you run into a bug or have feedback or suggestions, feel free to open an [issue](https://github.com/SnowySteki/Setsuha/issues) — I'd love to hear what would make Setsuha better for you.
+
+---
+
 ## Keyboard Shortcuts
 
 | Shortcut | Action |

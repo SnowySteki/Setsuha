@@ -13,8 +13,29 @@ mod system_actions;
 mod thumbnails;
 
 pub use pdf_worker::maybe_run_pdf_worker;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::Manager;
+
+const PORTABLE_MARKER_FILE: &str = "portable.txt";
+const PORTABLE_DATA_DIR_NAME: &str = "data";
+
+/// Returns `<exe_dir>/data` when a `portable.txt` marker file sits next to `setsuha.exe`.
+/// Keeps settings, reading progress, disk caches, and WebView2 data inside that folder
+/// without writing to Windows AppData.
+fn resolve_portable_data_dir_from_exe_dir(exe_dir: &Path) -> Option<PathBuf> {
+    if exe_dir.join(PORTABLE_MARKER_FILE).is_file() {
+        Some(exe_dir.join(PORTABLE_DATA_DIR_NAME))
+    } else {
+        None
+    }
+}
+
+fn resolve_portable_data_dir() -> Option<PathBuf> {
+    let exe_path = std::env::current_exe().ok()?;
+    let exe_dir = exe_path.parent()?;
+    resolve_portable_data_dir_from_exe_dir(exe_dir)
+}
 
 struct WindowSizeState(Mutex<storage::SavedWindowSize>);
 
@@ -182,16 +203,25 @@ fn monitors_match(a: &tauri::Monitor, b: &tauri::Monitor) -> bool {
 // Setsuha app entry point (shared by the Windows program and future platforms).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let portable_data_dir = resolve_portable_data_dir();
+    let is_portable = portable_data_dir.is_some();
+    let mut context = tauri::generate_context!();
+    if let Some(ref portable_dir) = portable_data_dir {
+        let _ = std::fs::create_dir_all(portable_dir);
+        context.config_mut().app.app_directories_override =
+            Some(tauri::utils::config::AppDirectoriesOverride::Root(portable_dir.clone()));
+    }
+
     tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let app_cache_dir = app.path().app_cache_dir().ok();
-            if let Some(cache_root) = app_cache_dir.as_deref() {
+            if !is_portable && let Some(cache_root) = app_cache_dir.as_deref() {
                 pdf_cache::migrate_legacy_fit_cache_if_needed(cache_root);
             }
             let fit_cache_dir = app_cache_dir.as_ref().map(|dir| dir.join("pdf-fit-v1"));
             let thumb_cache_dir = app_cache_dir.map(|dir| dir.join("thumbs-v1"));
             let app_data_dir = app.path().app_data_dir().ok();
-            if let Some(data_root) = app_data_dir.as_deref() {
+            if !is_portable && let Some(data_root) = app_data_dir.as_deref() {
                 storage::migrate_legacy_stores_if_needed(data_root);
             }
             let sweep_data_dir = app_data_dir.clone();
@@ -418,7 +448,7 @@ pub fn run() {
             system_actions::save_image_file,
             system_actions::trigger_voice_typing,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Setsuha");
 }
 
@@ -526,5 +556,35 @@ mod tests {
         assert_eq!(on_tiny.logical_height, storage::MIN_WINDOW_HEIGHT);
         assert_eq!(on_tiny.physical_x, 100);
         assert_eq!(on_tiny.physical_y, 50);
+    }
+
+    #[test]
+    fn resolve_portable_data_dir_detects_marker_file_only() {
+        let unique = format!(
+            "setsuha-portable-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        );
+        let root = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&root).expect("create temp dir");
+
+        assert_eq!(resolve_portable_data_dir_from_exe_dir(&root), None);
+
+        // A folder named `portable.txt` must not activate portable mode; only a file does.
+        let marker_path = root.join(PORTABLE_MARKER_FILE);
+        std::fs::create_dir_all(&marker_path).expect("create marker directory");
+        assert_eq!(resolve_portable_data_dir_from_exe_dir(&root), None);
+        std::fs::remove_dir_all(&marker_path).expect("remove marker directory");
+
+        std::fs::write(&marker_path, b"portable").expect("write portable marker file");
+        assert_eq!(
+            resolve_portable_data_dir_from_exe_dir(&root),
+            Some(root.join(PORTABLE_DATA_DIR_NAME))
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

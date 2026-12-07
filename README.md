@@ -64,22 +64,25 @@ Setsuha focuses on getting out of the way so the book takes center stage, while 
 
 ## Download & Install (Windows 11)
 
-Download **`Setsuha_1.0.0_x64-setup.exe`** from the [Releases page](https://github.com/SnowySteki/Setsuha/releases).
+Download either build from the [Releases page](https://github.com/SnowySteki/Setsuha/releases):
 
-The installer uses a single setup screen where you can toggle:
-- **Start Menu shortcut** (checked by default)
-- **Desktop shortcut** (checked by default)
-- **Register Windows file associations** for `.epub`, `.pdf`, and `.cbz` (all checked by default, expandable if you only want certain file types)
+- **Installer (`Setsuha_1.0.0_x64-setup.exe`):** Uses a single setup screen where you can toggle:
+  - **Start Menu shortcut** (checked by default)
+  - **Desktop shortcut** (checked by default)
+  - **Register Windows file associations** for `.epub`, `.pdf`, and `.cbz` (all checked by default, expandable if you only want certain file types)
+- **Portable ZIP (`Setsuha_1.0.0_x64-portable.zip`):** Extract anywhere (even onto a USB drive) and run `setsuha.exe` — no installation needed. Includes `portable.txt` so Setsuha keeps all settings, reading progress, caches, and WebView2 browser data inside a local `data\` folder next to `setsuha.exe` without touching Windows AppData.
 
-### Windows SmartScreen Note
+### Windows SmartScreen & Code Signing
 
-Pre-built release installers are currently **unsigned** (no commercial code-signing certificate yet), so Windows Defender SmartScreen will likely display **"Windows protected your PC"** the first time you run the installer.
+Pre-built release binaries are currently **unsigned** while Setsuha's application for free open-source code signing is under review, so Windows Defender SmartScreen will likely display **"Windows protected your PC"** the first time you run the installer or portable app.
+
+> Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) *(application pending)*. See [`CODE_SIGNING.md`](CODE_SIGNING.md) for our Code Signing Policy.
 
 If you downloaded the file directly from the official GitHub Releases page:
-1. Verify the **SHA-256 checksum** listed in the release notes matches your downloaded installer.
+1. Verify the **SHA-256 checksum** (`SHA256SUMS.txt` on the release page) matches your downloaded file.
 2. Click **More info** -> **Run anyway** in the SmartScreen prompt.
 
-If you prefer not to run unsigned binaries, you can review the source code and build the installer yourself (see **Building from Source** below).
+If you prefer not to run unsigned binaries, you can review the source code and build the app yourself (see **Building from Source** below).
 
 ---
 

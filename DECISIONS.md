@@ -609,12 +609,17 @@
     - `621 MB` FXL EPUB: Peak `797.1 MB` committed Priv / Settled `494.3 MB` committed Priv (`805.6 MB` WS: `41.1 MB` Rust + `453.2 MB` WV2, `7` peak procs).
     - `329 MB` CBZ: Peak `675.3 MB` committed Priv / Settled `440.6 MB` committed Priv (`657.9 MB` WS: `40.7 MB` Rust + `399.9 MB` WV2, `7` peak procs).
 
-## 2026-12-07 — v1.0.0 release polish: Navigator persistence & custom 1-screen NSIS installer
+## 2026-12-07 — v1.0.0 release polish: Navigator persistence, custom 1-screen NSIS installer, true portable mode, & SignPath CI
 - **Thumbnail Navigator default & persistence (`src/settings.ts`, `src/thumbnails.ts`):**
   - Defaulted `thumbnailNavigatorOpen` (`DEFAULT_THUMBNAIL_NAVIGATOR_OPEN`) to `true` and persisted only its open/closed state in `settings.json`, while keeping `dockPreference` strictly in-memory (`"auto"`: left in square/landscape, bottom in portrait) on each new session.
 - **v1.0.0 Windows NSIS installer & file associations (`src-tauri/tauri.conf.json`, `src-tauri/nsis/installer.nsi`):**
   - Bumped `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` to `1.0.0` (`targets: ["nsis"]`, `currentUser` install mode, `.epub`/`.pdf`/`.cbz` Windows file associations).
   - Replaced Tauri's multi-screen NSIS flow with a custom `src-tauri/nsis/installer.nsi`: 1 setup screen with Start Menu shortcut, Desktop shortcut, and expandable 3-state Windows file associations (all checked by default) plus license agreement note & quicklink, followed by live install progress and a 10-second auto-launch completion screen (cancelled cleanly if closed).
+- **True portable mode (`src-tauri/src/lib.rs`, `scripts/package-portable.mjs`):**
+  - **Other option considered:** Zip `setsuha.exe` + `pdfium.dll` only and continue storing settings, caches, and WebView2 data inside `%APPDATA%` / `%LOCALAPPDATA%`.
+  - **Why marker-driven `AppDirectoriesOverride::Root(<exe_dir>/data)`:** Checking `portable.txt` next to `setsuha.exe` before building the Tauri context redirects `app_data_dir`, `app_local_data_dir` (including WebView2 `EBWebView` data for both `main` and `epub-capture`), `app_config_dir`, and `app_cache_dir` cleanly into `<exe_dir>/data` while skipping legacy `%APPDATA%` migrations — with one binary serving both installed and portable builds.
+- **GitHub Actions release & SignPath Foundation policy (`.github/workflows/release.yml`, `CODE_SIGNING.md`):**
+  - Added automated `windows-latest` release packaging producing both `Setsuha_<version>_x64-setup.exe`, `Setsuha_<version>_x64-portable.zip`, and `SHA256SUMS.txt`, wired for `signpath/github-action-submit-signing-request@v3` when `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` are configured and falling back cleanly to unsigned GitHub Releases while SignPath review is pending.
 
 ## Open
 - Interactive verification of the custom `1.0.0` Windows NSIS installer UI, 4K visual sharpness/scroll feel, and pen/touch hardware gestures.

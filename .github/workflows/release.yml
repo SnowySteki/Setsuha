@@ -1,0 +1,160 @@
+name: Release Windows Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows Installer & Portable ZIP
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Restore Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run checks and unit tests
+        run: |
+          npm run check
+          node --test scripts/*.test.mjs
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Windows NSIS installer and portable ZIP
+        run: |
+          npm run tauri build
+          node scripts/package-portable.mjs
+
+      - name: Stage unsigned release assets
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          New-Item -ItemType Directory -Force -Path release-unsigned | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/nsis/Setsuha_${version}_x64-setup.exe" "release-unsigned/"
+          Copy-Item "src-tauri/target/release/bundle/portable/Setsuha_${version}_x64-portable.zip" "release-unsigned/"
+
+      - name: Upload unsigned artifact for SignPath
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: setsuha-windows-unsigned
+          path: release-unsigned/
+
+      - name: Check SignPath configuration
+        id: signpath-check
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -or [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORG)) {
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Submit signing request to SignPath Foundation
+        if: steps.signpath-check.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'setsuha' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG || 'default' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: release-signed
+
+      - name: Collect signed release assets
+        if: steps.signpath-check.outputs.enabled == 'true'
+        run: |
+          New-Item -ItemType Directory -Force -Path release-final | Out-Null
+          $portableName = "Setsuha_${env:VERSION}_x64-portable.zip"
+          Get-ChildItem -Path release-signed -File -Recurse | ForEach-Object {
+            if ($_.Extension -eq ".zip" -and $_.Name -ne $portableName) {
+              Expand-Archive -Path $_.FullName -DestinationPath release-final -Force
+            } else {
+              Copy-Item $_.FullName -Destination release-final -Force
+            }
+          }
+
+      - name: Use unsigned assets when SignPath is not yet configured
+        if: steps.signpath-check.outputs.enabled != 'true'
+        run: |
+          New-Item -ItemType Directory -Force -Path release-final | Out-Null
+          Copy-Item release-unsigned/* -Destination release-final/ -Force
+
+      - name: Generate SHA256SUMS.txt and release notes
+        run: |
+          $assets = Get-ChildItem -Path release-final -File |
+            Where-Object { $_.Extension -in @('.exe', '.zip') } |
+            Sort-Object Name
+          $lines = foreach ($asset in $assets) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $asset.FullName).Hash.ToLowerInvariant()
+            "$hash  $($asset.Name)"
+          }
+          $sumsPath = Join-Path release-final "SHA256SUMS.txt"
+          $lines | Out-File -FilePath $sumsPath -Encoding utf8
+
+          $signingStatus = if ('${{ steps.signpath-check.outputs.enabled }}' -eq 'true') {
+            "Windows binaries in this release are code-signed by **SignPath Foundation** via SignPath.io."
+          } else {
+            "**Note:** Pre-built binaries in this release are currently **unsigned** (SignPath Foundation application pending). Verify the SHA-256 checksums below before running, or click **More info** -> **Run anyway** in Windows Defender SmartScreen."
+          }
+
+          @(
+            "## Windows Downloads"
+            ""
+            "- **Installer (``Setsuha_${env:VERSION}_x64-setup.exe``):** Installs Setsuha with optional Start Menu / Desktop shortcuts and ``.epub`` / ``.pdf`` / ``.cbz`` file associations."
+            "- **Portable ZIP (``Setsuha_${env:VERSION}_x64-portable.zip``):** Extract anywhere and run ``setsuha.exe``; keeps all settings, reading progress, caches, and WebView2 data inside a local ``data`` folder next to ``setsuha.exe``."
+            ""
+            $signingStatus
+            ""
+            "### SHA-256 Checksums"
+            ""
+            '```text'
+            $lines
+            '```'
+          ) | Out-File -FilePath release-notes.md -Encoding utf8
+
+      - name: Upload final release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: setsuha-windows-release
+          path: release-final/
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-final/*
+          body_path: release-notes.md
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

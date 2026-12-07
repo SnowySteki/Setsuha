@@ -735,6 +735,8 @@ let activeZoomingReaderEl: HTMLElement | null = null;
 let activeZoomingFrameEl: HTMLElement | null = null;
 let activeZoomingToolbarEl: HTMLElement | null = null;
 let activeToolbarFadeAnim: Animation | null = null;
+let activeZoomingPanelEl: HTMLElement | null = null;
+let activePanelFadeAnim: Animation | null = null;
 
 const pageKey = (pageIndex: number): string => `p:${pageIndex}`;
 const parsePageKey = (key: string): number => Number(key.slice(2));
@@ -850,6 +852,7 @@ function syncToolbarTriggerUi(): void {
     btn.setAttribute("aria-expanded", String(isCurrent && overviewOpen));
     setToolbarButtonDisabled(btn, !isCurrent);
   }
+  panelEl?.setAttribute("aria-hidden", String(!panelOpen || !activeSource || overviewOpen));
 }
 
 function clearCloseUnmountTimer(): void {
@@ -886,7 +889,7 @@ function syncDockClasses(
       panelEl.classList.toggle("is-bottom", resolvedDock === "bottom");
       panelEl.hidden = !activeSource;
       panelEl.classList.toggle("is-open", Boolean(panelOpen && activeSource));
-      panelEl.setAttribute("aria-hidden", String(!panelOpen || !activeSource));
+      panelEl.setAttribute("aria-hidden", String(!panelOpen || !activeSource || overviewOpen));
     }
 
     for (const frame of document.querySelectorAll<HTMLElement>(".reader-main-frame")) {
@@ -1486,6 +1489,19 @@ function clearToolbarFadeAnimation(): void {
   activeZoomingToolbarEl = null;
 }
 
+function clearPanelFadeAnimation(): void {
+  if (activePanelFadeAnim) {
+    try {
+      activePanelFadeAnim.cancel();
+    } catch {
+      // Ignore cancellation errors on finished navigator panel animations.
+    }
+    activePanelFadeAnim = null;
+  }
+  clearOverviewAnimationInlineStyles(activeZoomingPanelEl);
+  activeZoomingPanelEl = null;
+}
+
 function cancelOverviewScrollbarDrag(): void {
   const drag = overviewScrollbarDrag;
   if (!drag) return;
@@ -1635,6 +1651,7 @@ function cancelOverviewTransition(): void {
   }
   activeOverviewAnimations = [];
   clearToolbarFadeAnimation();
+  clearPanelFadeAnimation();
   clearOverviewAnimationInlineStyles(activeZoomingReaderEl);
   activeZoomingReaderEl = null;
   if (activeZoomingFrameEl) {
@@ -2073,6 +2090,14 @@ async function runCloseOverviewAnimated(options: {
         toolbarEl.style.willChange = "transform, opacity";
       }
 
+      const animatePanelIn = Boolean(panelOpen && panelEl && !panelEl.hidden);
+      if (panelEl && animatePanelIn) {
+        clearPanelFadeAnimation();
+        activeZoomingPanelEl = panelEl;
+        panelEl.style.opacity = "0";
+        panelEl.style.willChange = "transform, opacity";
+      }
+
       // Reveal the already-positioned high-res live reader cleanly under the opening grid slot.
       document.body?.classList.remove("is-thumb-overview-closing");
 
@@ -2135,6 +2160,21 @@ async function runCloseOverviewAnimated(options: {
           )
         );
         toolbarEl.style.opacity = "";
+      }
+
+      if (panelEl && animatePanelIn) {
+        const panelEnterTransform =
+          resolvedDock === "left" ? "translate3d(-6px, 0, 0)" : "translate3d(0, 6px, 0)";
+        animations.push(
+          panelEl.animate(
+            [
+              { transform: panelEnterTransform, opacity: 0 },
+              { transform: "translate3d(0, 0, 0)", opacity: 1 },
+            ],
+            { duration: 180, delay: 100, easing, fill: "backwards" }
+          )
+        );
+        panelEl.style.opacity = "";
       }
 
       activeOverviewAnimations = animations;
@@ -2259,6 +2299,16 @@ async function runCloseOverviewAnimated(options: {
       toolbarEl.style.willChange = "transform, opacity";
     }
 
+    const animatePanelIn = Boolean(
+      panelOpen && panelEl && !panelEl.hidden && canRunOverviewWebAnimations()
+    );
+    if (panelEl && animatePanelIn) {
+      clearPanelFadeAnimation();
+      activeZoomingPanelEl = panelEl;
+      panelEl.style.opacity = "0";
+      panelEl.style.willChange = "transform, opacity";
+    }
+
     document.body?.classList.remove("is-thumb-overview-closing");
 
     if (toolbarEl && animateToolbarIn) {
@@ -2279,6 +2329,26 @@ async function runCloseOverviewAnimated(options: {
         });
     }
 
+    if (panelEl && animatePanelIn) {
+      const panelEnterTransform =
+        resolvedDock === "left" ? "translate3d(-6px, 0, 0)" : "translate3d(0, 6px, 0)";
+      const panelFade = panelEl.animate(
+        [
+          { transform: panelEnterTransform, opacity: 0 },
+          { transform: "translate3d(0, 0, 0)", opacity: 1 },
+        ],
+        { duration: 160, easing, fill: "both" }
+      );
+      activePanelFadeAnim = panelFade;
+      void panelFade.finished
+        .catch(() => undefined)
+        .then(() => {
+          if (activePanelFadeAnim === panelFade) {
+            clearPanelFadeAnimation();
+          }
+        });
+    }
+
     if (!overviewFlightEl) {
       finalizeOverviewClose(options.restoreFocus, source);
       return;
@@ -2295,11 +2365,17 @@ async function runCloseOverviewAnimated(options: {
     if (mySeq !== overviewTransitionSeq || activeSource !== source) return;
     const savedToolbarAnim = activeToolbarFadeAnim;
     const savedToolbarEl = activeZoomingToolbarEl;
+    const savedPanelAnim = activePanelFadeAnim;
+    const savedPanelEl = activeZoomingPanelEl;
     activeToolbarFadeAnim = null;
     activeZoomingToolbarEl = null;
+    activePanelFadeAnim = null;
+    activeZoomingPanelEl = null;
     finalizeOverviewClose(options.restoreFocus, source);
     activeToolbarFadeAnim = savedToolbarAnim;
     activeZoomingToolbarEl = savedToolbarEl;
+    activePanelFadeAnim = savedPanelAnim;
+    activeZoomingPanelEl = savedPanelEl;
     return;
   }
 
@@ -2379,6 +2455,7 @@ export function initThumbnailNavigator(): void {
   });
 
   dockBtnEl?.addEventListener("click", () => {
+    clearPanelFadeAnimation();
     resolvedDock = toggleThumbnailDock(resolvedDock);
     dockPreference = resolvedDock;
     unmountAllCards();
@@ -2812,6 +2889,7 @@ export function setThumbnailPanelOpen(
     return;
   }
   clearCloseUnmountTimer();
+  clearPanelFadeAnimation();
   panelOpen = next;
   if (options.persist !== false) {
     setThumbnailNavigatorOpenSetting(panelOpen, { persist: true });
@@ -3061,6 +3139,23 @@ export function setThumbnailOverviewOpen(open: boolean, restoreFocus = true): vo
         readerFadeAnims.push(toolbarAnim);
       }
 
+      if (panelOpen && panelEl && !panelEl.hidden) {
+        clearPanelFadeAnimation();
+        activeZoomingPanelEl = panelEl;
+        panelEl.style.willChange = "transform, opacity";
+        const panelExitTransform =
+          resolvedDock === "left" ? "translate3d(-8px, 0, 0)" : "translate3d(0, 8px, 0)";
+        const panelAnim = panelEl.animate(
+          [
+            { transform: "translate3d(0, 0, 0)", opacity: 1 },
+            { transform: panelExitTransform, opacity: 0 },
+          ],
+          { duration: 160, easing, fill: "both" }
+        );
+        animations.push(panelAnim);
+        readerFadeAnims.push(panelAnim);
+      }
+
       if (overviewHeaderEl) {
         animations.push(
           overviewHeaderEl.animate(
@@ -3097,6 +3192,7 @@ export function setThumbnailOverviewOpen(open: boolean, restoreFocus = true): vo
             }
             activeOverviewAnimations = [];
             clearToolbarFadeAnimation();
+            clearPanelFadeAnimation();
             clearOverviewAnimationInlineStyles(activeZoomingReaderEl);
             activeZoomingReaderEl = null;
             if (activeZoomingFrameEl) {

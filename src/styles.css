@@ -3309,6 +3309,16 @@ body.is-thumb-overview-closing .cbz-viewer {
   pointer-events: none;
 }
 
+/* Override .thumbnail-panel.is-open visibility so the Navigator hides cleanly under Overview without reflowing. */
+body.is-thumb-overview-open:not(.is-thumb-overview-animating) .thumbnail-panel,
+body.is-thumb-overview-open:not(.is-thumb-overview-animating) .thumbnail-panel.is-open,
+body.is-thumb-overview-closing .thumbnail-panel,
+body.is-thumb-overview-closing .thumbnail-panel.is-open {
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
+
 .thumbnail-overview {
   position: absolute;
   inset: 0;

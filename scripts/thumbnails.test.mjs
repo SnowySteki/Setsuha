@@ -973,3 +973,24 @@ test("Overview zoom-out and zoom-in geometry helpers compute exact lockstep came
   );
   assert.equal(fullBleedInsets.isEdgeToEdge, true);
 });
+
+test("Overview mode hides open Thumbnail Navigator without reflowing and animates it cleanly", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const stylesCss = readFileSync(resolve(here, "../src/styles.css"), "utf8");
+  const thumbnailsTs = readFileSync(resolve(here, "../src/thumbnails.ts"), "utf8");
+
+  assert.match(
+    stylesCss,
+    /body\.is-thumb-overview-open:not\(\.is-thumb-overview-animating\)\s+\.thumbnail-panel,\s*body\.is-thumb-overview-open:not\(\.is-thumb-overview-animating\)\s+\.thumbnail-panel\.is-open,\s*body\.is-thumb-overview-closing\s+\.thumbnail-panel,\s*body\.is-thumb-overview-closing\s+\.thumbnail-panel\.is-open\s*\{\s*visibility:\s*hidden;\s*pointer-events:\s*none;\s*transition:\s*none;\s*\}/
+  );
+  assert.match(thumbnailsTs, /function clearPanelFadeAnimation\(\): void/);
+  assert.match(thumbnailsTs, /activePanelFadeAnim/);
+  assert.match(
+    thumbnailsTs,
+    /panelEl\?\.setAttribute\("aria-hidden", String\(!panelOpen \|\| !activeSource \|\| overviewOpen\)\)/
+  );
+  assert.match(
+    thumbnailsTs,
+    /panelEl\.setAttribute\("aria-hidden", String\(!panelOpen \|\| !activeSource \|\| overviewOpen\)\)/
+  );
+});

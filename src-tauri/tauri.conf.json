@@ -1,0 +1,85 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Setsuha",
+  "version": "1.0.0",
+  "identifier": "com.snowysteki.setsuha",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Setsuha",
+        "width": 1100,
+        "height": 750,
+        "minWidth": 640,
+        "minHeight": 360,
+        "center": true,
+        "transparent": true,
+        "decorations": false,
+        "shadow": true,
+        "scrollBarStyle": "fluentOverlay",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; frame-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "SnowySteki",
+    "homepage": "https://github.com/SnowySteki/Setsuha",
+    "shortDescription": "A fast, lightweight reader for EPUB, PDF, and CBZ files",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../LICENSE",
+    "copyright": "Copyright © SnowySteki",
+    "fileAssociations": [
+      {
+        "ext": ["epub"],
+        "name": "Setsuha.epub",
+        "description": "EPUB eBook",
+        "role": "Viewer",
+        "mimeType": "application/epub+zip"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "Setsuha.pdf",
+        "description": "PDF Document",
+        "role": "Viewer",
+        "mimeType": "application/pdf"
+      },
+      {
+        "ext": ["cbz"],
+        "name": "Setsuha.cbz",
+        "description": "CBZ Comic Archive",
+        "role": "Viewer",
+        "mimeType": "application/vnd.comicbook+zip"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "template": "nsis/installer.nsi",
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "compression": "lzma"
+      }
+    },
+    "resources": [
+      "pdfium.dll"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Secrets
+.env
+.env.*
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.~lock.*#
+
+# Local sample books for testing (keep folder README, ignore book files)
+test-files/*
+!test-files/README.md
+
+# Local-only AI & planning notes (private)
+AGENTS.md
+CONVERSATIONS.md
+TODO.md

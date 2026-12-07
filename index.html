@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Setsuha</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="toolbar" data-tauri-drag-region>
+        <div class="toolbar-left" data-tauri-drag-region>
+          <div class="titlebar-brand" data-tauri-drag-region>
+            <img
+              id="titlebar-app-icon"
+              class="titlebar-app-icon"
+              alt=""
+              width="20"
+              height="20"
+              draggable="false"
+              data-tauri-drag-region
+            />
+            <span class="titlebar-app-name" data-tauri-drag-region>Setsuha</span>
+          </div>
+          <button type="button" id="open-file-btn" class="primary-btn" title="Open file (Ctrl+O)">
+            <span class="btn-icon" data-icon="open-file"></span>
+            <span>Open file</span>
+          </button>
+          <input
+            type="file"
+            id="file-input"
+            accept=".epub,.pdf,.cbz"
+            hidden
+          />
+        </div>
+
+        <div class="toolbar-center" data-tauri-drag-region>
+          <span id="file-badge" class="file-badge" hidden data-tauri-drag-region></span>
+          <span id="file-name" class="file-name" data-tauri-drag-region>No file open</span>
+        </div>
+
+        <div class="toolbar-right" data-tauri-drag-region>
+          <button
+            type="button"
+            id="settings-btn"
+            class="reader-btn reader-icon-btn settings-trigger-btn"
+            aria-label="Settings"
+            aria-expanded="false"
+            aria-controls="settings-drawer"
+            title="Settings (Ctrl+,)"
+          >
+            <span class="btn-icon" data-icon="settings"></span>
+          </button>
+
+          <div class="titlebar-window-controls">
+            <button
+              type="button"
+              id="win-min-btn"
+              class="titlebar-win-btn"
+              aria-label="Minimize"
+              title="Minimize"
+            >
+              <span class="btn-icon" data-icon="win-minimize"></span>
+            </button>
+            <button
+              type="button"
+              id="win-max-btn"
+              class="titlebar-win-btn"
+              aria-label="Maximize"
+              title="Maximize"
+            >
+              <span class="btn-icon titlebar-icon-max" data-icon="win-maximize"></span>
+              <span class="btn-icon titlebar-icon-restore" data-icon="win-restore"></span>
+            </button>
+            <button
+              type="button"
+              id="win-close-btn"
+              class="titlebar-win-btn titlebar-win-btn-close"
+              aria-label="Close"
+              title="Close"
+            >
+              <span class="btn-icon" data-icon="win-close"></span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="reading-area" class="reading-area">
+        <section id="reader-card" class="reader-card" aria-live="polite">
+          <p id="reader-format" class="reader-format" hidden></p>
+          <h1 id="reader-title" class="reader-title">Open a book to start reading</h1>
+          <p id="reader-message" class="reader-message">
+            Click “Open file” above, or drag and drop an EPUB, PDF or CBZ file anywhere into this window.
+          </p>
+          <p id="reader-meta" class="reader-meta" hidden></p>
+        </section>
+
+        <section id="pdf-viewer" class="pdf-viewer" hidden aria-label="PDF reader">
+          <div class="reader-main-frame" data-reader-frame="pdf">
+            <div class="pdf-viewport-shell">
+              <canvas id="pdf-gl-canvas" class="pdf-gl-canvas" hidden></canvas>
+              <div id="pdf-viewport" class="pdf-viewport" tabindex="0">
+                <div class="pdf-canvas-wrap">
+                  <div id="pdf-page-stage" class="pdf-page-stage">
+                    <div id="pdf-slot-left" class="pdf-page-slot">
+                      <canvas id="pdf-canvas" class="pdf-canvas"></canvas>
+                      <canvas id="pdf-viewport-canvas" class="pdf-viewport-canvas" hidden></canvas>
+                      <div id="pdf-search-layer" class="pdf-search-layer"></div>
+                      <div id="pdf-text-layer" class="pdf-text-layer"></div>
+                      <div id="pdf-link-layer" class="pdf-link-layer"></div>
+                    </div>
+                    <div id="pdf-slot-right" class="pdf-page-slot" hidden>
+                      <canvas id="pdf-canvas-right" class="pdf-canvas"></canvas>
+                      <canvas id="pdf-viewport-canvas-right" class="pdf-viewport-canvas" hidden></canvas>
+                      <div id="pdf-search-layer-right" class="pdf-search-layer"></div>
+                      <div id="pdf-text-layer-right" class="pdf-text-layer"></div>
+                      <div id="pdf-link-layer-right" class="pdf-link-layer"></div>
+                    </div>
+                  </div>
+                  <div id="pdf-continuous-stage" class="pdf-continuous-stage" hidden></div>
+                </div>
+              </div>
+              <div id="pdf-scrollbar-y" class="pdf-overlay-scrollbar is-vertical" hidden aria-hidden="true">
+                <div class="pdf-overlay-scrollbar-thumb"></div>
+              </div>
+              <div id="pdf-scrollbar-x" class="pdf-overlay-scrollbar is-horizontal" hidden aria-hidden="true">
+                <div class="pdf-overlay-scrollbar-thumb"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pdf-toolbar" role="toolbar" aria-label="PDF controls">
+            <div class="pdf-control-group pdf-status-group pdf-toolbar-left">
+              <button
+                type="button"
+                id="pdf-home-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Go to first page"
+                aria-disabled="true"
+                tabindex="-1"
+                title="Go to first page (Home)"
+              >
+                <span class="btn-icon" data-icon="home"></span>
+              </button>
+              <button
+                type="button"
+                id="pdf-thumbs-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Navigator"
+                aria-expanded="false"
+                aria-controls="thumbnail-panel"
+                title="Navigator (N)"
+              >
+                <span class="btn-icon" data-icon="thumbnails"></span>
+              </button>
+              <button
+                type="button"
+                id="pdf-overview-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Overview"
+                aria-expanded="false"
+                aria-controls="thumbnail-overview"
+                title="Overview (O)"
+              >
+                <span class="btn-icon" data-icon="overview"></span>
+              </button>
+              <button
+                type="button"
+                id="pdf-toc-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Table of contents"
+                aria-expanded="false"
+                aria-controls="toc-drawer"
+                aria-disabled="true"
+                tabindex="-1"
+                title="No table of contents in this file"
+              >
+                <span class="btn-icon" data-icon="toc"></span>
+              </button>
+              <button
+                type="button"
+                id="pdf-search-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Find in book"
+                aria-expanded="false"
+                aria-controls="search-bar"
+                title="Find in book (Ctrl+F)"
+              >
+                <span class="btn-icon" data-icon="search"></span>
+              </button>
+              <button type="button" id="pdf-reload-btn" class="reader-btn reader-icon-btn" aria-label="Reload page" title="Reload current page (R)">
+                <span class="btn-icon" data-icon="reload"></span>
+              </button>
+              <span id="pdf-loading-indicator" class="pdf-loading-indicator" hidden aria-live="polite">
+                <span class="pdf-spinner" aria-hidden="true"></span>
+                <span id="pdf-loading-text">Loading page…</span>
+              </span>
+            </div>
+
+            <div class="pdf-compact-group pdf-toolbar-center">
+              <button type="button" id="pdf-prev-btn" class="reader-btn reader-icon-btn" aria-label="Previous page" title="Previous page (Left arrow / Page Up)">
+                <span class="btn-icon" data-icon="prev"></span>
+              </button>
+              <div class="page-jump-slot">
+                <button type="button" id="pdf-page-info" class="pdf-page-info page-jump-trigger">0 / 0</button>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="pdf-page-input"
+                  class="page-jump-input"
+                  hidden
+                  aria-label="Jump to page"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <button type="button" id="pdf-next-btn" class="reader-btn reader-icon-btn" aria-label="Next page" title="Next page (Right arrow / Page Down)">
+                <span class="btn-icon" data-icon="next"></span>
+              </button>
+            </div>
+
+            <div class="pdf-control-group pdf-toolbar-right">
+              <div class="pdf-compact-group">
+                <button type="button" id="pdf-zoom-out-btn" class="reader-btn reader-icon-btn" aria-label="Zoom out" title="Zoom out (Ctrl+-)">
+                  <span class="btn-icon" data-icon="zoom-out"></span>
+                </button>
+                <button type="button" id="pdf-zoom-reset-btn" class="reader-btn pdf-zoom-label" aria-label="Reset zoom to 100%" title="Reset zoom to 100% (Ctrl+0)">
+                  <span class="btn-label">100%</span>
+                </button>
+                <button type="button" id="pdf-zoom-in-btn" class="reader-btn reader-icon-btn" aria-label="Zoom in" title="Zoom in (Ctrl++)">
+                  <span class="btn-icon" data-icon="zoom-in"></span>
+                </button>
+              </div>
+              <button type="button" id="pdf-fit-btn" class="reader-btn reader-icon-btn active" aria-label="Fit width and height" aria-pressed="true" title="Fit width and height (F)">
+                <span class="btn-icon" data-icon="fit"></span>
+              </button>
+              <button type="button" id="pdf-scroll-btn" class="reader-btn reader-icon-btn" aria-label="Continuous scroll" aria-pressed="false" title="Continuous scroll (C)">
+                <span class="btn-icon" data-icon="continuous-scroll"></span>
+              </button>
+              <div id="pdf-spread-group" class="pdf-compact-group page-view-segmented" role="radiogroup" aria-label="Page view">
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment active" data-setting-spread="auto" aria-checked="true" aria-label="Page view: Auto" title="Page view: Auto (D)&#10;Uses two pages in square and landscape windows, and one page in portrait windows.">
+                  <span class="btn-icon" data-icon="page-view-auto"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="single" aria-checked="false" aria-label="Page view: Single page" title="Page view: Single page (D)">
+                  <span class="btn-icon" data-icon="page-view-single"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="double" aria-checked="false" aria-label="Page view: Double page" title="Page view: Double page (D)">
+                  <span class="btn-icon" data-icon="page-view-double"></span>
+                </button>
+              </div>
+              <button type="button" id="pdf-cover-btn" class="reader-btn reader-icon-btn" aria-label="Separate cover page" aria-pressed="false" title="Separate cover page" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="cover-page"></span>
+              </button>
+              <button type="button" id="pdf-gutter-btn" class="reader-btn reader-icon-btn" aria-label="Center gutter" aria-pressed="false" title="Center gutter (G)" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="gutter"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="epub-viewer" class="epub-viewer" hidden aria-label="EPUB reader">
+          <div class="reader-main-frame" data-reader-frame="epub">
+            <div id="epub-viewport" class="epub-viewport" tabindex="0">
+              <div id="epub-stage" class="epub-stage"></div>
+            </div>
+          </div>
+
+          <div class="pdf-toolbar epub-toolbar" role="toolbar" aria-label="EPUB controls">
+            <div class="pdf-control-group pdf-status-group pdf-toolbar-left">
+              <button
+                type="button"
+                id="epub-home-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Go to first page"
+                aria-disabled="true"
+                tabindex="-1"
+                title="Go to first page (Home)"
+              >
+                <span class="btn-icon" data-icon="home"></span>
+              </button>
+              <button
+                type="button"
+                id="epub-thumbs-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Navigator"
+                aria-expanded="false"
+                aria-controls="thumbnail-panel"
+                title="Navigator (N)"
+              >
+                <span class="btn-icon" data-icon="thumbnails"></span>
+              </button>
+              <button
+                type="button"
+                id="epub-overview-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Overview"
+                aria-expanded="false"
+                aria-controls="thumbnail-overview"
+                title="Overview (O)"
+              >
+                <span class="btn-icon" data-icon="overview"></span>
+              </button>
+              <button
+                type="button"
+                id="epub-toc-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Table of contents"
+                aria-expanded="false"
+                aria-controls="toc-drawer"
+                aria-disabled="true"
+                tabindex="-1"
+                title="No table of contents in this file"
+              >
+                <span class="btn-icon" data-icon="toc"></span>
+              </button>
+              <button
+                type="button"
+                id="epub-search-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Find in book"
+                aria-expanded="false"
+                aria-controls="search-bar"
+                title="Find in book (Ctrl+F)"
+              >
+                <span class="btn-icon" data-icon="search"></span>
+              </button>
+              <button type="button" id="epub-reload-btn" class="reader-btn reader-icon-btn" aria-label="Reload page" title="Reload current page (R)">
+                <span class="btn-icon" data-icon="reload"></span>
+              </button>
+              <span id="epub-loading-indicator" class="pdf-loading-indicator" hidden aria-live="polite">
+                <span class="pdf-spinner" aria-hidden="true"></span>
+                <span id="epub-loading-text" class="pdf-loading-text">Loading book…</span>
+              </span>
+            </div>
+
+            <div class="pdf-compact-group pdf-toolbar-center">
+              <button type="button" id="epub-prev-btn" class="reader-btn reader-icon-btn" aria-label="Previous page" title="Previous page (Left arrow / Page Up)">
+                <span class="btn-icon" data-icon="prev"></span>
+              </button>
+              <div class="page-jump-slot">
+                <button type="button" id="epub-page-info" class="epub-page-info page-jump-trigger">0 / 0</button>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="epub-page-input"
+                  class="page-jump-input"
+                  hidden
+                  aria-label="Jump to page"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <button type="button" id="epub-next-btn" class="reader-btn reader-icon-btn" aria-label="Next page" title="Next page (Right arrow / Page Down)">
+                <span class="btn-icon" data-icon="next"></span>
+              </button>
+            </div>
+
+            <div class="pdf-control-group pdf-toolbar-right">
+              <div id="epub-font-controls" class="pdf-compact-group" hidden>
+                <button type="button" id="epub-font-out-btn" class="reader-btn epub-font-step-btn" aria-label="Smaller text" title="Smaller text (Ctrl+-)">A-</button>
+                <button type="button" id="epub-font-reset-btn" class="reader-btn pdf-zoom-label" aria-label="Reset text size to 100%" title="Reset text size to 100% (Ctrl+0)">
+                  <span class="btn-label">100%</span>
+                </button>
+                <button type="button" id="epub-font-in-btn" class="reader-btn epub-font-step-btn" aria-label="Larger text" title="Larger text (Ctrl++)">A+</button>
+              </div>
+
+              <div id="epub-zoom-controls" class="pdf-control-group" hidden>
+                <div class="pdf-compact-group">
+                  <button type="button" id="epub-zoom-out-btn" class="reader-btn reader-icon-btn" aria-label="Zoom out" title="Zoom out (Ctrl+-)">
+                    <span class="btn-icon" data-icon="zoom-out"></span>
+                  </button>
+                  <button type="button" id="epub-zoom-reset-btn" class="reader-btn pdf-zoom-label" aria-label="Reset zoom to 100%" title="Reset zoom to 100% (Ctrl+0)">
+                    <span class="btn-label">100%</span>
+                  </button>
+                  <button type="button" id="epub-zoom-in-btn" class="reader-btn reader-icon-btn" aria-label="Zoom in" title="Zoom in (Ctrl++)">
+                    <span class="btn-icon" data-icon="zoom-in"></span>
+                  </button>
+                </div>
+                <button type="button" id="epub-fit-btn" class="reader-btn reader-icon-btn active" aria-label="Fit page to window" aria-pressed="true" title="Fit page to window (F)">
+                  <span class="btn-icon" data-icon="fit"></span>
+                </button>
+              </div>
+              <div id="epub-spread-group" class="pdf-compact-group page-view-segmented" role="radiogroup" aria-label="Page view">
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment active" data-setting-spread="auto" aria-checked="true" aria-label="Page view: Auto" title="Page view: Auto (D)&#10;Uses two pages in square and landscape windows, and one page in portrait windows.">
+                  <span class="btn-icon" data-icon="page-view-auto"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="single" aria-checked="false" aria-label="Page view: Single page" title="Page view: Single page (D)">
+                  <span class="btn-icon" data-icon="page-view-single"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="double" aria-checked="false" aria-label="Page view: Double page" title="Page view: Double page (D)">
+                  <span class="btn-icon" data-icon="page-view-double"></span>
+                </button>
+              </div>
+              <button type="button" id="epub-gutter-btn" class="reader-btn reader-icon-btn" aria-label="Center gutter" aria-pressed="false" title="Center gutter (G)" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="gutter"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="cbz-viewer" class="cbz-viewer" hidden aria-label="CBZ reader">
+          <div class="reader-main-frame" data-reader-frame="cbz">
+            <div class="cbz-viewport-shell">
+              <canvas id="cbz-gl-canvas" class="image-gl-canvas" hidden aria-hidden="true"></canvas>
+              <div id="cbz-viewport" class="cbz-viewport" tabindex="0">
+                <div id="cbz-canvas-wrap" class="cbz-canvas-wrap">
+                  <div id="cbz-page-stage" class="cbz-page-stage">
+                    <img id="cbz-image" class="cbz-image" alt="" draggable="false" />
+                    <img id="cbz-image-right" class="cbz-image cbz-image-right" alt="" draggable="false" hidden />
+                    <div id="cbz-page-error" class="cbz-page-error" hidden></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pdf-toolbar cbz-toolbar" role="toolbar" aria-label="CBZ controls">
+            <div class="pdf-control-group pdf-status-group pdf-toolbar-left">
+              <button
+                type="button"
+                id="cbz-home-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Go to first page"
+                aria-disabled="true"
+                tabindex="-1"
+                title="Go to first page (Home)"
+              >
+                <span class="btn-icon" data-icon="home"></span>
+              </button>
+              <button
+                type="button"
+                id="cbz-thumbs-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Navigator"
+                aria-expanded="false"
+                aria-controls="thumbnail-panel"
+                title="Navigator (N)"
+              >
+                <span class="btn-icon" data-icon="thumbnails"></span>
+              </button>
+              <button
+                type="button"
+                id="cbz-overview-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Overview"
+                aria-expanded="false"
+                aria-controls="thumbnail-overview"
+                title="Overview (O)"
+              >
+                <span class="btn-icon" data-icon="overview"></span>
+              </button>
+              <button
+                type="button"
+                id="cbz-toc-btn"
+                class="reader-btn reader-icon-btn"
+                aria-label="Table of contents"
+                aria-expanded="false"
+                aria-controls="toc-drawer"
+                aria-disabled="true"
+                tabindex="-1"
+                title="No table of contents in this file"
+              >
+                <span class="btn-icon" data-icon="toc"></span>
+              </button>
+              <button type="button" id="cbz-reload-btn" class="reader-btn reader-icon-btn" aria-label="Reload page" title="Reload current page (R)">
+                <span class="btn-icon" data-icon="reload"></span>
+              </button>
+              <span id="cbz-loading-indicator" class="pdf-loading-indicator" hidden aria-live="polite">
+                <span class="pdf-spinner" aria-hidden="true"></span>
+                <span id="cbz-loading-text" class="pdf-loading-text">Loading comic…</span>
+              </span>
+            </div>
+
+            <div class="pdf-compact-group pdf-toolbar-center">
+              <button type="button" id="cbz-prev-btn" class="reader-btn reader-icon-btn" aria-label="Previous page" title="Previous page (Left arrow / Page Up)">
+                <span class="btn-icon" data-icon="prev"></span>
+              </button>
+              <div class="page-jump-slot">
+                <button type="button" id="cbz-page-info" class="pdf-page-info page-jump-trigger">0 / 0</button>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="cbz-page-input"
+                  class="page-jump-input"
+                  hidden
+                  aria-label="Jump to page"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <button type="button" id="cbz-next-btn" class="reader-btn reader-icon-btn" aria-label="Next page" title="Next page (Right arrow / Page Down)">
+                <span class="btn-icon" data-icon="next"></span>
+              </button>
+            </div>
+
+            <div class="pdf-control-group pdf-toolbar-right">
+              <div class="pdf-compact-group">
+                <button type="button" id="cbz-zoom-out-btn" class="reader-btn reader-icon-btn" aria-label="Zoom out" title="Zoom out (Ctrl+-)">
+                  <span class="btn-icon" data-icon="zoom-out"></span>
+                </button>
+                <button type="button" id="cbz-zoom-reset-btn" class="reader-btn pdf-zoom-label" aria-label="Reset zoom to 100%" title="Reset zoom to 100% (Ctrl+0)">
+                  <span class="btn-label">100%</span>
+                </button>
+                <button type="button" id="cbz-zoom-in-btn" class="reader-btn reader-icon-btn" aria-label="Zoom in" title="Zoom in (Ctrl++)">
+                  <span class="btn-icon" data-icon="zoom-in"></span>
+                </button>
+              </div>
+              <button type="button" id="cbz-fit-btn" class="reader-btn reader-icon-btn active" aria-label="Fit width and height" aria-pressed="true" title="Fit width and height (F)">
+                <span class="btn-icon" data-icon="fit"></span>
+              </button>
+              <div id="cbz-spread-group" class="pdf-compact-group page-view-segmented" role="radiogroup" aria-label="Page view">
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment active" data-setting-spread="auto" aria-checked="true" aria-label="Page view: Auto" title="Page view: Auto (D)&#10;Uses two pages in square and landscape windows, and one page in portrait windows.">
+                  <span class="btn-icon" data-icon="page-view-auto"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="single" aria-checked="false" aria-label="Page view: Single page" title="Page view: Single page (D)">
+                  <span class="btn-icon" data-icon="page-view-single"></span>
+                </button>
+                <button type="button" role="radio" class="reader-btn reader-icon-btn page-view-segment" data-setting-spread="double" aria-checked="false" aria-label="Page view: Double page" title="Page view: Double page (D)">
+                  <span class="btn-icon" data-icon="page-view-double"></span>
+                </button>
+              </div>
+              <button type="button" id="cbz-cover-btn" class="reader-btn reader-icon-btn" aria-label="Separate cover page" aria-pressed="false" title="Separate cover page" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="cover-page"></span>
+              </button>
+              <button type="button" id="cbz-dir-btn" class="reader-btn reader-icon-btn" aria-label="Reading direction: Left-to-right" aria-pressed="false" title="Reading direction: Left-to-right" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="reading-dir"></span>
+              </button>
+              <button type="button" id="cbz-gutter-btn" class="reader-btn reader-icon-btn" aria-label="Center gutter" aria-pressed="false" title="Center gutter (G)" aria-disabled="true" tabindex="-1">
+                <span class="btn-icon" data-icon="gutter"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <aside id="thumbnail-panel" class="thumbnail-panel is-left" hidden aria-label="Navigator" aria-hidden="true">
+          <div class="thumbnail-panel-header">
+            <button
+              type="button"
+              id="thumbnail-dock-btn"
+              class="reader-btn reader-icon-btn"
+              aria-label="Move navigator to the bottom"
+              title="Move navigator to the bottom"
+            >
+              <span class="btn-icon thumb-dock-icon-bottom" data-icon="dock-bottom"></span>
+              <span class="btn-icon thumb-dock-icon-left" data-icon="dock-left" hidden></span>
+            </button>
+            <button
+              type="button"
+              id="thumbnail-close-btn"
+              class="reader-btn reader-icon-btn"
+              aria-label="Hide navigator"
+              title="Hide navigator (N)"
+            >
+              <span class="btn-icon" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="thumbnail-strip-viewport" class="thumbnail-strip-viewport">
+            <div id="thumbnail-strip-spacer" class="thumbnail-strip-spacer"></div>
+          </div>
+        </aside>
+
+        <section
+          id="thumbnail-overview"
+          class="thumbnail-overview"
+          role="region"
+          aria-label="Overview"
+          aria-hidden="true"
+          hidden
+        >
+          <div class="thumbnail-overview-header">
+            <div class="thumbnail-overview-meta">
+              <span id="thumbnail-overview-count" class="thumbnail-overview-count"></span>
+              <span id="thumbnail-overview-dir" class="thumbnail-overview-badge" hidden>RTL</span>
+            </div>
+            <button
+              type="button"
+              id="thumbnail-overview-close-btn"
+              class="reader-btn reader-icon-btn"
+              aria-label="Close overview"
+              title="Close overview (Esc)"
+            >
+              <span class="btn-icon" data-icon="close"></span>
+            </button>
+          </div>
+          <div class="thumbnail-overview-body">
+            <div
+              id="thumbnail-overview-viewport"
+              class="thumbnail-overview-viewport"
+              tabindex="-1"
+              role="grid"
+              aria-label="Pages"
+            >
+              <div id="thumbnail-overview-spacer" class="thumbnail-overview-spacer"></div>
+            </div>
+            <div
+              id="thumbnail-overview-scrollbar"
+              class="pdf-overlay-scrollbar is-vertical thumbnail-overview-scrollbar"
+              hidden
+              aria-hidden="true"
+            >
+              <div class="pdf-overlay-scrollbar-thumb"></div>
+            </div>
+          </div>
+        </section>
+
+        <div id="thumbnail-overview-flight" class="thumbnail-overview-flight" hidden aria-hidden="true"></div>
+
+        <div id="drop-overlay" class="drop-overlay" hidden>
+          <div class="drop-overlay-box">Drop EPUB, PDF or CBZ file to open</div>
+        </div>
+      </main>
+
+      <aside
+        id="search-bar"
+        class="search-bar"
+        role="search"
+        aria-label="Find in book"
+        aria-hidden="true"
+      >
+        <span class="search-bar-icon" data-icon="search"></span>
+        <input
+          type="text"
+          id="search-input"
+          class="search-input"
+          placeholder="Find in book…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Find in book"
+        />
+        <span id="search-spinner" class="pdf-spinner search-spinner" hidden aria-hidden="true"></span>
+        <span id="search-count" class="search-count" hidden aria-live="polite"></span>
+        <button
+          type="button"
+          id="search-prev-btn"
+          class="reader-btn reader-icon-btn"
+          aria-label="Previous match"
+          title="Previous match (Shift+Enter)"
+          disabled
+        >
+          <span class="btn-icon" data-icon="search-prev"></span>
+        </button>
+        <button
+          type="button"
+          id="search-next-btn"
+          class="reader-btn reader-icon-btn"
+          aria-label="Next match"
+          title="Next match (Enter)"
+          disabled
+        >
+          <span class="btn-icon" data-icon="search-next"></span>
+        </button>
+        <button
+          type="button"
+          id="search-close-btn"
+          class="reader-btn reader-icon-btn"
+          aria-label="Close search"
+          title="Close search (Esc)"
+        >
+          <span class="btn-icon" data-icon="close"></span>
+        </button>
+      </aside>
+
+      <div id="toc-backdrop" class="toc-backdrop" aria-hidden="true"></div>
+
+      <aside
+        id="toc-drawer"
+        class="toc-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="toc-title"
+        aria-hidden="true"
+      >
+        <div class="toc-header">
+          <h2 id="toc-title" class="toc-title">Contents</h2>
+          <button
+            type="button"
+            id="toc-close-btn"
+            class="reader-btn reader-icon-btn"
+            aria-label="Close table of contents"
+            title="Close table of contents (Esc)"
+          >
+            <span class="btn-icon" data-icon="close"></span>
+          </button>
+        </div>
+        <nav id="toc-list" class="toc-body" aria-label="Table of contents"></nav>
+      </aside>
+
+      <div id="settings-backdrop" class="settings-backdrop" aria-hidden="true"></div>
+
+      <aside
+        id="settings-drawer"
+        class="settings-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        aria-hidden="true"
+      >
+        <div class="settings-header">
+          <h2 id="settings-title" class="settings-title">Settings</h2>
+          <button
+            type="button"
+            id="settings-close-btn"
+            class="reader-btn reader-icon-btn"
+            aria-label="Close settings"
+            title="Close settings (Esc)"
+          >
+            <span class="btn-icon" data-icon="close"></span>
+          </button>
+        </div>
+
+        <div class="settings-body">
+          <div class="settings-group" role="group" aria-labelledby="settings-group-book">
+            <p id="settings-group-book" class="settings-group-title">Book settings</p>
+
+            <section class="settings-section" aria-labelledby="settings-page-turn-heading">
+              <div class="settings-section-head">
+                <h3 id="settings-page-turn-heading" class="settings-label">Page turn animation</h3>
+              </div>
+              <div class="settings-segmented settings-segmented-3" role="radiogroup" aria-labelledby="settings-page-turn-heading">
+                <button type="button" role="radio" class="settings-segment active" data-setting-page-turn="none" aria-checked="true">
+                  None
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-page-turn="slide" aria-checked="false">
+                  Slide
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-page-turn="curl" aria-checked="false">
+                  Curl
+                </button>
+              </div>
+              <p class="settings-hint">Applies to PDF (Paged), CBZ, and EPUB.</p>
+              <p id="settings-page-turn-status" class="settings-inline-note" hidden></p>
+            </section>
+
+            <section class="settings-section" aria-labelledby="settings-epub-theme-heading">
+              <div class="settings-section-head">
+                <h3 id="settings-epub-theme-heading" class="settings-label">EPUB theme</h3>
+              </div>
+              <div class="settings-segmented settings-segmented-3" role="radiogroup" aria-labelledby="settings-epub-theme-heading">
+                <button type="button" role="radio" class="settings-segment" data-setting-epub-theme="light" aria-checked="false">
+                  <span class="btn-icon" data-icon="sun"></span>
+                  <span>Light</span>
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-epub-theme="dark" aria-checked="false">
+                  <span class="btn-icon" data-icon="moon"></span>
+                  <span>Dark</span>
+                </button>
+                <button type="button" role="radio" class="settings-segment active" data-setting-epub-theme="app" aria-checked="true">
+                  <span class="btn-icon" data-icon="match-app"></span>
+                  <span>Match app</span>
+                </button>
+              </div>
+              <p class="settings-hint">Applies to reflowable EPUB books.</p>
+            </section>
+
+            <section class="settings-section" aria-labelledby="settings-epub-typo-heading">
+              <div class="settings-section-head">
+                <h3 id="settings-epub-typo-heading" class="settings-label">EPUB typography</h3>
+                <button type="button" id="settings-epub-typo-reset" class="settings-reset-btn" disabled>
+                  Reset
+                </button>
+              </div>
+              <div class="settings-typo-list">
+                <div class="settings-typo-row">
+                  <span id="settings-epub-font-label-title" class="settings-sublabel">Font</span>
+                  <div id="settings-epub-font-picker" class="settings-font-picker">
+                    <button
+                      type="button"
+                      id="settings-epub-font-btn"
+                      class="settings-dropdown-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                      aria-labelledby="settings-epub-font-label-title settings-epub-font-label"
+                    >
+                      <span id="settings-epub-font-label" class="settings-dropdown-value">Book default</span>
+                      <span class="settings-dropdown-caret" data-icon="chevron-down" aria-hidden="true"></span>
+                    </button>
+                    <div
+                      id="settings-epub-font-menu"
+                      class="settings-dropdown-menu"
+                      role="listbox"
+                      aria-labelledby="settings-epub-font-label-title"
+                      hidden
+                    ></div>
+                  </div>
+                </div>
+                <div class="settings-typo-row">
+                  <span id="settings-line-height-label" class="settings-sublabel">Line spacing</span>
+                  <div class="settings-stepper" role="group" aria-labelledby="settings-line-height-label">
+                    <button type="button" id="settings-line-height-dec" class="settings-stepper-btn" aria-label="Decrease line spacing">−</button>
+                    <span id="settings-line-height-val" class="settings-stepper-value">1.6</span>
+                    <button type="button" id="settings-line-height-inc" class="settings-stepper-btn" aria-label="Increase line spacing">+</button>
+                  </div>
+                </div>
+                <div class="settings-typo-row">
+                  <span id="settings-letter-spacing-label" class="settings-sublabel">Character spacing</span>
+                  <div class="settings-stepper" role="group" aria-labelledby="settings-letter-spacing-label">
+                    <button type="button" id="settings-letter-spacing-dec" class="settings-stepper-btn" aria-label="Decrease character spacing">−</button>
+                    <span id="settings-letter-spacing-val" class="settings-stepper-value">Default</span>
+                    <button type="button" id="settings-letter-spacing-inc" class="settings-stepper-btn" aria-label="Increase character spacing">+</button>
+                  </div>
+                </div>
+                <div class="settings-typo-row">
+                  <span id="settings-word-spacing-label" class="settings-sublabel">Word spacing</span>
+                  <div class="settings-stepper" role="group" aria-labelledby="settings-word-spacing-label">
+                    <button type="button" id="settings-word-spacing-dec" class="settings-stepper-btn" aria-label="Decrease word spacing">−</button>
+                    <span id="settings-word-spacing-val" class="settings-stepper-value">Default</span>
+                    <button type="button" id="settings-word-spacing-inc" class="settings-stepper-btn" aria-label="Increase word spacing">+</button>
+                  </div>
+                </div>
+                <div class="settings-typo-row">
+                  <span id="settings-margin-label" class="settings-sublabel">Margins</span>
+                  <div class="settings-stepper" role="group" aria-labelledby="settings-margin-label">
+                    <button type="button" id="settings-margin-dec" class="settings-stepper-btn" aria-label="Narrower margins">−</button>
+                    <span id="settings-margin-val" class="settings-stepper-value">Normal</span>
+                    <button type="button" id="settings-margin-inc" class="settings-stepper-btn" aria-label="Wider margins">+</button>
+                  </div>
+                </div>
+              </div>
+              <p class="settings-hint">Applies to reflowable EPUB books.</p>
+            </section>
+          </div>
+
+          <div class="settings-group" role="group" aria-labelledby="settings-group-app">
+            <p id="settings-group-app" class="settings-group-title">App settings</p>
+
+            <section class="settings-section" aria-labelledby="settings-theme-heading">
+              <div class="settings-section-head">
+                <h3 id="settings-theme-heading" class="settings-label">App theme</h3>
+              </div>
+              <div class="settings-segmented settings-segmented-3" role="radiogroup" aria-labelledby="settings-theme-heading">
+                <button type="button" role="radio" class="settings-segment" data-setting-theme="light" aria-checked="false">
+                  <span class="btn-icon" data-icon="sun"></span>
+                  <span>Light</span>
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-theme="dark" aria-checked="false">
+                  <span class="btn-icon" data-icon="moon"></span>
+                  <span>Dark</span>
+                </button>
+                <button type="button" role="radio" class="settings-segment active" data-setting-theme="system" aria-checked="true">
+                  <span class="btn-icon" data-icon="system"></span>
+                  <span>System</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="settings-blur-heading">
+              <div class="settings-section-head">
+                <h3 id="settings-blur-heading" class="settings-label">Window blur</h3>
+              </div>
+              <div class="settings-segmented settings-segmented-4" role="radiogroup" aria-labelledby="settings-blur-heading">
+                <button type="button" role="radio" class="settings-segment active" data-setting-blur="mica" aria-checked="true">
+                  Mica
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-blur="tabbed" aria-checked="false">
+                  Mica Alt
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-blur="acrylic" aria-checked="false">
+                  Acrylic
+                </button>
+                <button type="button" role="radio" class="settings-segment" data-setting-blur="none" aria-checked="false">
+                  None
+                </button>
+              </div>
+              <p id="settings-blur-status" class="settings-inline-note" hidden></p>
+            </section>
+
+            <section class="settings-section" aria-labelledby="settings-pdf-perf-heading">
+              <div class="settings-switch-row">
+                <h3 id="settings-pdf-perf-heading" class="settings-label">Performance readout</h3>
+                <button
+                  type="button"
+                  id="settings-pdf-perf-switch"
+                  class="settings-switch"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="settings-pdf-perf-heading"
+                >
+                  <span class="settings-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </aside>
+
+      <div
+        id="context-menu"
+        class="context-menu"
+        role="menu"
+        aria-label="Context menu"
+        aria-hidden="true"
+        tabindex="-1"
+        hidden
+      ></div>
+      <div
+        id="context-submenu"
+        class="context-menu context-submenu"
+        role="menu"
+        aria-hidden="true"
+        tabindex="-1"
+        hidden
+      ></div>
+    </div>
+  </body>
+</html>

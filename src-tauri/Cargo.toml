@@ -1,6 +1,6 @@
 [package]
 name = "setsuha"
-version = "1.0.0"
+version = "1.0.1"
 description = "Setsuha: a simple reader for EPUB, PDF and CBZ files"
 authors = ["SnowySteki"]
 license = "AGPL-3.0-only"

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 1.0.0</strong> · Licensed under <a href="LICENSE">AGPL-3.0-only</a>
+  <strong>Version 1.0.1</strong> · Licensed under <a href="LICENSE">AGPL-3.0-only</a>
 </p>
 
 <p align="center">
@@ -66,11 +66,11 @@ Setsuha focuses on getting out of the way so the book takes center stage, while 
 
 Download either build from the [Releases page](https://github.com/SnowySteki/Setsuha/releases):
 
-- **Installer (`Setsuha_1.0.0_x64-setup.exe`):** Uses a single setup screen where you can toggle:
+- **Installer (`Setsuha_1.0.1_x64-setup.exe`):** Uses a single setup screen where you can toggle:
   - **Start Menu shortcut** (checked by default)
   - **Desktop shortcut** (checked by default)
   - **Register Windows file associations** for `.epub`, `.pdf`, and `.cbz` (all checked by default, expandable if you only want certain file types)
-- **Portable ZIP (`Setsuha_1.0.0_x64-portable.zip`):** Extract anywhere (even onto a USB drive) and run `setsuha.exe` — no installation needed. Includes `portable.txt` so Setsuha keeps all settings, reading progress, caches, and WebView2 browser data inside a local `data\` folder next to `setsuha.exe` without touching Windows AppData.
+- **Portable ZIP (`Setsuha_1.0.1_x64-portable.zip`):** Extract anywhere (even onto a USB drive) and run `setsuha.exe` — no installation needed. Includes `portable.txt` so Setsuha keeps all settings, reading progress, caches, and WebView2 browser data inside a local `data\` folder next to `setsuha.exe` without touching Windows AppData.
 
 ### Windows SmartScreen & Code Signing
 
@@ -88,7 +88,7 @@ If you prefer not to run unsigned binaries, you can review the source code and b
 
 ## Platforms
 
-- **Windows 11 (22H2+):** Supported in v1.0.0.
+- **Windows 11 (22H2+):** Supported in v1.0.1.
 - **macOS:** Planned later, when I can buy a Mac to build and test natively.
 - **Linux:** Planned later, when I can learn more about Linux packaging and testing.
 

@@ -17,9 +17,8 @@ Thumbs.db
 *.log
 .~lock.*#
 
-# Local sample books for testing (keep folder README, ignore book files)
-test-files/*
-!test-files/README.md
+# Local sample books for testing
+test-files/
 
 # Local-only AI & planning notes (private)
 AGENTS.md

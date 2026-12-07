@@ -33,6 +33,8 @@ enum CacheWriteCmd {
         fingerprint: String,
         page_index: u32,
     },
+    #[cfg(test)]
+    Sync(mpsc::Sender<()>),
     Shutdown,
 }
 
@@ -194,6 +196,15 @@ impl PdfDiskCache {
         };
         let mut magic = [0u8; 8];
         file.read_exact(&mut magic).is_ok() && &magic == DISK_CACHE_MAGIC
+    }
+
+    #[cfg(test)]
+    fn sync_writer(&self) {
+        if let Some(tx) = &self.tx {
+            let (done_tx, done_rx) = mpsc::channel();
+            let _ = tx.send(CacheWriteCmd::Sync(done_tx));
+            let _ = done_rx.recv();
+        }
     }
 }
 
@@ -393,6 +404,10 @@ fn disk_cache_writer_loop(
             } => {
                 remove_page_files(&root_dir, &fingerprint, page_index);
             }
+            #[cfg(test)]
+            CacheWriteCmd::Sync(done_tx) => {
+                let _ = done_tx.send(());
+            }
             CacheWriteCmd::Shutdown => break,
         }
     }
@@ -499,8 +514,11 @@ mod tests {
         let dir = make_temp_cache_dir("corrupt-pgz");
         let fp = "0123456789abcdef0123456789abcdef".to_string();
         let doc_dir = dir.join(&fp);
-        fs::create_dir_all(&doc_dir).unwrap();
+        // Wait for the background startup prune to finish before creating doc_dir so it
+        // cannot delete doc_dir while it is temporarily empty between test writes.
         let cache = PdfDiskCache::with_limit(Some(dir.clone()), 10 * 1024 * 1024);
+        cache.sync_writer();
+        fs::create_dir_all(&doc_dir).unwrap();
 
         let key = FitCacheKey {
             page_index: 2,

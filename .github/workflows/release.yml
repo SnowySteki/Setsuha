@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -61,7 +61,7 @@ jobs:
 
       - name: Upload unsigned artifact for SignPath
         id: upload-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: setsuha-windows-unsigned
           path: release-unsigned/
@@ -144,7 +144,7 @@ jobs:
           ) | Out-File -FilePath release-notes.md -Encoding utf8
 
       - name: Upload final release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: setsuha-windows-release
           path: release-final/
